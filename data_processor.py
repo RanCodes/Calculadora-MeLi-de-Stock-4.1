@@ -1,3 +1,5 @@
+import unicodedata
+
 import pandas as pd
 from utils import (
     parse_fee_combo,
@@ -185,11 +187,20 @@ def calcular(
     )
     if shipping_column:
         shipping_values = df_calc[shipping_column].fillna('').astype(str)
-        aplica_envio = shipping_values.str.contains(
-            'Mercado Envíos por mi cuenta',
-            case=False,
-            regex=False
-        )
+
+        def _normalizar_estado_envio(valor: str) -> str:
+            valor_normalizado = unicodedata.normalize('NFKD', valor)
+            valor_sin_tildes = ''.join(
+                caracter for caracter in valor_normalizado if not unicodedata.combining(caracter)
+            )
+            return valor_sin_tildes.strip().lower()
+
+        shipping_normalizado = shipping_values.apply(_normalizar_estado_envio)
+        estados_con_recargo = {
+            'mercado envios gratis',
+            'mercado envios por mi cuenta',
+        }
+        aplica_envio = shipping_normalizado.isin(estados_con_recargo)
     else:
         aplica_envio = pd.Series(False, index=df_calc.index, dtype=bool)
 
